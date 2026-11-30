@@ -20,11 +20,6 @@ build-options:
 modules:
   - name: shirabe
     buildsystem: simple
-    # scripts/bump.sh rewrites VERSION, RELEASE_DATE, url and sha256.
-    build-options:
-      env:
-        VERSION: '0.2.0'
-        RELEASE_DATE: '2026-11-27'
     build-commands:
       - mkdir -p /app/shirabe /app/bin
       - cp -a release/. /app/shirabe/
@@ -32,14 +27,10 @@ modules:
       - ln -s /app/shirabe/Shirabe /app/bin/shirabe
       - install -Dm644 ua.net.zimavi.Shirabe.desktop -t /app/share/applications
       - install -Dm644 icon-512.png /app/share/icons/hicolor/512x512/apps/ua.net.zimavi.Shirabe.png
-      - sed -i "s/@VERSION@/$VERSION/; s/@RELEASE_DATE@/$RELEASE_DATE/" ua.net.zimavi.Shirabe.metainfo.xml
-      - sed -i 's/<component /<component priority="1" /' ua.net.zimavi.Shirabe.metainfo.xml
       - install -Dm644 ua.net.zimavi.Shirabe.metainfo.xml -t /app/share/metainfo
     sources:
-      - type: archive
-        url: https://github.com/zimavi/Shirabe.Client/releases/download/v0.2.0/Shirabe-0.2.0-linux-x64.tar.gz
-        sha256: 83100e85d255fb5b0d77aed2a90c060d5be080b66feec254102757a3b53487f4
-        dest: release
+      # The release to package. Generated from releases.json by scripts/repo.py.
+      - source.json
       - type: file
         path: ua.net.zimavi.Shirabe.desktop
       - type: file

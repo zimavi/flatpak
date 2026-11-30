@@ -9,13 +9,16 @@ permissions:
   contents: read
 
 jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  # The one status the branch rule requires. always(): a skipped required check would count as passed.
   check:
+    needs: build
+    if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
-      options: --privileged
     steps:
-      - uses: actions/checkout@v7
-      - run: bash scripts/test-bump.sh
-      - run: bash scripts/build.sh /tmp/repo
+      - name: Require a successful build
+        env:
+          RESULT: ${{ needs.build.result }}
+        run: test "$RESULT" = success

@@ -1,0 +1,65 @@
+name: update
+
+# Records an app release and opens a pull request that merges itself once check passes. App repositories trigger this:
+#   gh workflow run update.yml -R zimavi/flatpak -f app=<app-id> -f tag=<tag>
+# Only releases of the repository named in apps/<app-id>/app.json can get in.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: App id, such as ua.net.zimavi.Shirabe
+        required: true
+      tag:
+        description: Release tag, such as v0.1.1. Empty means the newest release.
+        required: false
+
+permissions:
+  contents: read
+
+# A rerun waits for the same release. Different releases do not queue: GitHub would drop all but one waiting run.
+concurrency:
+  group: update-${{ inputs.app }}-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: update
+    steps:
+      # PR_TOKEN, because a pull request made with the workflow token does not start check.
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          token: ${{ secrets.PR_TOKEN }}
+
+      - name: Record the release
+        id: add
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP: ${{ inputs.app }}
+          TAG: ${{ inputs.tag }}
+        run: python3 scripts/repo.py add "$APP" "$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN }}
+          APP: ${{ inputs.app }}
+          VERSION: ${{ steps.add.outputs.version }}
+        run: |
+          if [[ -z "$(git status --porcelain)" ]]; then
+            echo "Nothing to change for $APP $VERSION"
+            exit 0
+          fi
+          branch=update/$APP-$VERSION
+          title="$APP $VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add "apps/$APP/releases.json"
+          git commit -m "$title"
+          git push --force origin "$branch" # a rerun replaces its own earlier branch
+          if [[ -z "$(gh pr list --head "$branch" --json number --jq '.[].number')" ]]; then
+            gh pr create --head "$branch" --base master --title "$title" --body "Requested by run $GITHUB_RUN_ID."
+          fi
+          gh pr merge "$branch" --auto --squash
