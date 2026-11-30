@@ -1,0 +1,44 @@
+[
+  {
+    "version": "0.3.0-beta.1",
+    "date": "2026-11-28",
+    "url": "https://github.com/zimavi/Shirabe.Client/releases/download/v0.3.0-beta.1/Shirabe-0.3.0-beta.1-linux-x64.tar.gz",
+    "sha256": "4c754c51b442fd82ee1fadb1043cd82c697ca41cac2ebc5cc84e1a6519f83546"
+  },
+  {
+    "version": "0.2.0",
+    "date": "2026-11-27",
+    "url": "https://github.com/zimavi/Shirabe.Client/releases/download/v0.2.0/Shirabe-0.2.0-linux-x64.tar.gz",
+    "sha256": "83100e85d255fb5b0d77aed2a90c060d5be080b66feec254102757a3b53487f4"
+  },
+  {
+    "version": "0.2.0-beta.4",
+    "date": "2026-11-27",
+    "url": "https://github.com/zimavi/Shirabe.Client/releases/download/v0.2.0-beta.4/Shirabe-0.2.0-beta.4-linux-x64.tar.gz",
+    "sha256": "c44c35e9f3dae6dc339d9a326a3478c9fb9e45c1a97269d00b2716400860bbe0"
+  },
+  {
+    "version": "0.2.0-beta.3",
+    "date": "2026-11-26",
+    "url": "https://github.com/zimavi/Shirabe.Client/releases/download/v0.2.0-beta.3/Shirabe-0.2.0-beta.3-linux-x64.tar.gz",
+    "sha256": "ac2be8d475d98fc6c4abcb700119c4487c0202e6d44406f6546e6199f22f8ee4"
+  },
+  {
+    "version": "0.2.0-beta.2",
+    "date": "2026-11-25",
+    "url": "https://github.com/zimavi/Shirabe.Client/releases/download/v0.2.0-beta.2/Shirabe-0.2.0-beta.2-linux-x64.tar.gz",
+    "sha256": "ad58ff08811e03453c6fc3d7cf13dc9369643de8fd203bbaaf096a266ec4ffd3"
+  },
+  {
+    "version": "0.2.0-beta.1",
+    "date": "2026-11-25",
+    "url": "https://github.com/zimavi/Shirabe.Client/releases/download/v0.2.0-beta.1/Shirabe-0.2.0-beta.1-linux-x64.tar.gz",
+    "sha256": "c1332d0ea2e093e4f56ece91b7c2b3d38b02915bba3f15ba7764653cf8da0951"
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-11-24",
+    "url": "https://github.com/zimavi/Shirabe.Client/releases/download/v0.1.0/Shirabe-0.1.0-linux-x64.tar.gz",
+    "sha256": "db35c76e2fcb9a58ed4ad5c12575b2de2a6473e6dec8aae09aea3b1a4ab74292"
+  }
+]

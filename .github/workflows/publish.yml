@@ -1,10 +1,10 @@
 name: publish
 
-# Builds what changed and uploads the signed repository to R2. Setup: see README.md.
+# Builds what changed, then signs it and uploads it to Cloudflare R2, one job per channel. Setup: see README.md.
 on:
   push:
-    branches: [ main ]
-    paths: [ "apps/**", "scripts/**", zimavi.flatpakrepo, .github/workflows/publish.yml ]
+    branches: [ master ]
+    paths: [ "apps/**", "channels/**", "scripts/**", .github/workflows/build.yml, .github/workflows/publish.yml ]
   workflow_dispatch:
 
 permissions:
@@ -16,13 +16,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
   publish:
+    name: publish ${{ matrix.channel }}
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: publish
+    strategy:
+      fail-fast: false # one channel failing does not stop the other
+      matrix:
+        include:
+          - channel: stable
+            environment: publish
+          - channel: beta
+            environment: publish-beta
+    environment: ${{ matrix.environment }}
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
       options: --privileged
+    defaults:
+      run:
+        shell: bash
+    env:
+      CHANNEL: ${{ matrix.channel }}
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true" # the token may only touch objects
+      # Show progress, and give up on a stalled connection early so rclone retries it.
+      RCLONE_STATS: 30s
+      RCLONE_STATS_ONE_LINE: "true"
+      RCLONE_STATS_LOG_LEVEL: NOTICE
+      RCLONE_CONTIMEOUT: 30s
+      RCLONE_TIMEOUT: 60s
     steps:
       - uses: actions/checkout@v7
 
@@ -37,19 +68,87 @@ jobs:
           echo "$SHA256  /tmp/$zip" | sha256sum -c
           unzip -q -j "/tmp/$zip" '*/rclone' -d /usr/bin
 
-      - name: Publish
+      - name: Import the signing key
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          BUCKET: ${{ vars.R2_BUCKET }}
-          RCLONE_CONFIG_R2_TYPE: s3
-          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
-          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true" # the token may only touch objects
         run: |
           [[ $GPG_PRIVATE_KEY ]] || { echo "::error::The GPG_PRIVATE_KEY secret is missing"; exit 1; }
           printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
-          key=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
-          bash scripts/publish.sh "r2:$BUCKET" "$key"
-        shell: bash
+
+      # Refuses a wrong bucket or key before anything is touched.
+      - name: Check the destination
+        id: target
+        env:
+          BUCKET: ${{ vars.R2_BUCKET }}
+        run: python3 scripts/repo.py guard "$CHANNEL" "r2:$BUCKET" >> "$GITHUB_OUTPUT"
+
+      - name: Download the new builds
+        if: contains(needs.build.outputs.matrix, format('"channel":"{0}"', matrix.channel))
+        uses: actions/download-artifact@v8
+        with:
+          pattern: repo-${{ matrix.channel }}-*
+          path: artifacts
+
+      # shortcut: downloads the whole repo on every run; move to flat-manager when it reaches a few GB
+      - name: Download the published repository
+        env:
+          DEST: ${{ steps.target.outputs.dest }}
+        run: |
+          rclone copy "$DEST/repo" repo
+          if [[ ! -f repo/config ]]; then
+            [[ -z $(find repo -type f -print -quit 2>/dev/null) ]] ||
+              { echo "::error::The remote repo has files but no config, not touching it"; exit 1; }
+            # Before the mkdir below: init takes a folder that has objects/ for an existing repo.
+            ostree init --repo=repo --mode=archive-z2
+          fi
+          # R2 has no empty directories, ostree needs them.
+          mkdir -p repo/{objects,tmp,state,extensions,refs/heads,refs/remotes,refs/mirrors}
+
+      - name: Unpublish removed apps
+        run: |
+          python3 scripts/repo.py render out
+          refs=$(ostree --repo=repo refs)
+          removed=$(python3 scripts/repo.py prune "$CHANNEL" out <<<"$refs")
+          for ref in $removed; do
+            echo "unpublishing $ref"
+            ostree --repo=repo refs --delete "$ref"
+          done
+
+      - name: Import and sign the new builds
+        env:
+          KEY: ${{ steps.target.outputs.key }}
+          MATRIX: ${{ needs.build.outputs.matrix }}
+        run: |
+          apps=$(python3 -c 'import json, os
+          for b in json.loads(os.environ["MATRIX"]):
+              if b["channel"] == os.environ["CHANNEL"]: print(b["app"])')
+          for app in $apps; do
+            tar=$(find artifacts -name "$app.tar")
+            [[ -f $tar ]] || { echo "::error::The build of $app is missing"; exit 1; }
+            rm -rf built && mkdir built
+            tar -C built -xf "$tar"
+            mkdir -p built/{objects,tmp,state,extensions,refs/heads,refs/remotes,refs/mirrors}
+            all=$(ostree --repo=built refs)
+            refs=$(python3 scripts/repo.py own "$app" "$CHANNEL" <<<"$all")
+            flatpak build-commit-from --gpg-sign="$KEY" --no-update-summary --src-repo=built repo $refs
+          done
+
+      - name: Update and sign the summary
+        env:
+          KEY: ${{ steps.target.outputs.key }}
+        run: |
+          title=$(sed -n 's/^Title=//p' "channels/$CHANNEL.flatpakrepo")
+          flatpak build-update-repo --title="$title" --default-branch="$CHANNEL" --gpg-sign="$KEY" \
+            --generate-static-deltas --prune --prune-depth=3 repo
+
+      # Order matters to clients: first the data, then what points at it, and deletions last.
+      - name: Upload
+        env:
+          DEST: ${{ steps.target.outputs.dest }}
+        run: |
+          skip=(--exclude '/tmp/**' --exclude '.lock')
+          rclone copy repo "$DEST/repo" --checksum \
+            --filter '+ /objects/**' --filter '+ /deltas/**' --filter '+ /delta-indexes/**' --filter '- **'
+          rclone copy repo "$DEST/repo" --checksum "${skip[@]}"
+          rclone sync repo "$DEST/repo" --checksum --delete-after "${skip[@]}"
+          rclone copyto "channels/$CHANNEL.flatpakrepo" "$DEST/zimavi.flatpakrepo"

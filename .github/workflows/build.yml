@@ -1,0 +1,90 @@
+name: build
+
+# Shared by check and publish. Builds whatever the published remotes do not have yet. Uses no secret: the repositories
+# uploaded as artifacts are unsigned.
+on:
+  workflow_call:
+    outputs:
+      matrix:
+        description: The builds made, as a JSON list of {channel, app, hash}.
+        value: ${{ jobs.plan.outputs.matrix }}
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test the tooling
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Render the channels
+        run: python3 scripts/repo.py render out
+
+      # The priority of the stable render is intentional, but the validator rejects it, so it checks a copy without.
+      - name: Validate the store metadata
+        run: |
+          shopt -s nullglob
+          for metainfo in out/*/*/*.metainfo.xml; do
+            echo "$metainfo"
+            copy=/tmp/${metainfo##*/}
+            sed 's/<component priority="1" /<component /' "$metainfo" >"$copy"
+            appstreamcli validate --no-net "$copy"
+          done
+
+      - name: Compare with the published remotes
+        id: plan
+        run: |
+          matrix=$(python3 scripts/repo.py plan out)
+          echo "matrix=$matrix" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.app }}//${{ matrix.channel }}
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
+      options: --privileged
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Render the channels
+        run: python3 scripts/repo.py render out
+
+      # The hash goes into the commit subject; plan compares it, so an unchanged app gets no fake update.
+      - name: Build
+        env:
+          APP: ${{ matrix.app }}
+          CHANNEL: ${{ matrix.channel }}
+          HASH: ${{ matrix.hash }}
+        run: |
+          flatpak-builder --force-clean --disable-rofiles-fuse --default-branch="$CHANNEL" --repo=repo \
+            --subject="manifest:$HASH" build "out/$CHANNEL/$APP/manifest.yml"
+          tar -C repo -cf "$APP.tar" .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: repo-${{ matrix.channel }}-${{ matrix.app }}
+          path: ${{ matrix.app }}.tar
+          if-no-files-found: error
+          retention-days: 7

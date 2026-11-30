@@ -1,4 +1,6 @@
 repo/
 build/
+out/
+__pycache__/
 .flatpak-builder/
 .claude/
