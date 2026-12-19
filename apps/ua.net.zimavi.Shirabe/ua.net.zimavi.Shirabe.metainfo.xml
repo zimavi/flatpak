@@ -18,20 +18,36 @@
   <content_rating type="oars-1.1"/>
   <screenshots>
     <screenshot type="default">
+      <caption>Home page</caption>
+      <image>https://raw.githubusercontent.com/zimavi/Shirabe.Client/v0.6.1/screenshots/home.png</image>
+    </screenshot>
+    <screenshot>
       <caption>Lyrics</caption>
-      <image>https://raw.githubusercontent.com/zimavi/Shirabe.Client/v0.2.0/screenshots/lyrics.png</image>
+      <image>https://raw.githubusercontent.com/zimavi/Shirabe.Client/v0.6.1/screenshots/lyrics.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Albums</caption>
+      <image>https://raw.githubusercontent.com/zimavi/Shirabe.Client/v0.6.1/screenshots/album.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Immersive mode</caption>
+      <image>https://raw.githubusercontent.com/zimavi/Shirabe.Client/v0.6.1/screenshots/immersive.png</image>
     </screenshot>
     <screenshot>
       <caption>Playback queue</caption>
-      <image>https://raw.githubusercontent.com/zimavi/Shirabe.Client/v0.2.0/screenshots/queue.png</image>
+      <image>https://raw.githubusercontent.com/zimavi/Shirabe.Client/v0.6.1/screenshots/queue.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Details page</caption>
+      <image>https://raw.githubusercontent.com/zimavi/Shirabe.Client/v0.6.1/screenshots/details.png</image>
     </screenshot>
     <screenshot>
       <caption>Equalizer</caption>
-      <image>https://raw.githubusercontent.com/zimavi/Shirabe.Client/v0.2.0/screenshots/equalizer.png</image>
+      <image>https://raw.githubusercontent.com/zimavi/Shirabe.Client/v0.6.1/screenshots/equalizer.png</image>
     </screenshot>
     <screenshot>
       <caption>Track details</caption>
-      <image>https://raw.githubusercontent.com/zimavi/Shirabe.Client/v0.2.0/screenshots/details.png</image>
+      <image>https://raw.githubusercontent.com/zimavi/Shirabe.Client/v0.6.1/screenshots/details.png</image>
     </screenshot>
   </screenshots>
   <releases/>
