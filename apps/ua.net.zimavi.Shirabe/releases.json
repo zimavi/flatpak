@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.7.1",
+    "date": "2026-12-24",
+    "url": "https://github.com/zimavi/Shirabe.Client/releases/download/v0.7.1/Shirabe-0.7.1-linux-x64.tar.gz",
+    "sha256": "ad5ddc0e1bbec16f1580c8e98b128814aa89b351c8a94ec8f1e03c981e72dffa"
+  },
+  {
     "version": "0.7.0",
     "date": "2026-12-24",
     "url": "https://github.com/zimavi/Shirabe.Client/releases/download/v0.7.0/Shirabe-0.7.0-linux-x64.tar.gz",
