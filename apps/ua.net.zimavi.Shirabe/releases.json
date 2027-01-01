@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.9.0-beta.2",
+    "date": "2027-01-01",
+    "url": "https://github.com/zimavi/Shirabe.Client/releases/download/v0.9.0-beta.2/Shirabe-0.9.0-beta.2-linux-x64.tar.gz",
+    "sha256": "6b42a56501635f83a97109183b7569b393bea6f86796cdd58cc1b833ef7aa346"
+  },
+  {
     "version": "0.9.0-beta.1",
     "date": "2027-01-01",
     "url": "https://github.com/zimavi/Shirabe.Client/releases/download/v0.9.0-beta.1/Shirabe-0.9.0-beta.1-linux-x64.tar.gz",
